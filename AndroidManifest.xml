@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="31" android:compileSdkVersionCodename="12" package="xyz.aethersx2.custom" platformBuildVersionCode="31" platformBuildVersionName="12">
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <application android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:extractNativeLibs="false" android:hasFragileUserData="true" android:icon="@mipmap/ic_launcher" android:label="AetherSX2" android:roundIcon="@mipmap/ic_launcher_round" android:supportsRtl="true" android:theme="@style/AppTheme">
+        <activity android:exported="false" android:label="@string/save_state_manager_title" android:name="xyz.aethersx2.android.SaveStateManagerActivity"/>
+        <activity android:exported="false" android:label="@string/memory_card_create_title" android:name="xyz.aethersx2.android.CreateMemoryCardActivity"/>
+        <activity android:exported="false" android:name="xyz.aethersx2.android.FileEditorActivity"/>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:exported="false" android:label="@string/title_activity_setup_wizard" android:name="xyz.aethersx2.android.SetupWizardActivity" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"/>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:label="@string/title_activity_settings" android:name="xyz.aethersx2.android.SettingsActivity">
+            <meta-data android:name="android.support.PARENT_ACTIVITY" android:value="xyz.aethersx2.android.MainActivity"/>
+        </activity>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:label="@string/title_activity_settings" android:name="xyz.aethersx2.android.ControllerSettingsActivity">
+            <meta-data android:name="android.support.PARENT_ACTIVITY" android:value="xyz.aethersx2.android.MainActivity"/>
+        </activity>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:label="@string/title_activity_game_properties" android:name="xyz.aethersx2.android.GamePropertiesActivity">
+            <meta-data android:name="android.support.PARENT_ACTIVITY" android:value="xyz.aethersx2.android.MainActivity"/>
+        </activity>
+        <activity android:alwaysRetainTaskState="true" android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:exported="true" android:immersive="true" android:label="AetherSX2" android:name="xyz.aethersx2.android.EmulationActivity" android:parentActivityName="xyz.aethersx2.android.MainActivity" android:preferMinimalPostProcessing="true" android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+            <meta-data android:name="android.support.PARENT_ACTIVITY" android:value="xyz.aethersx2.android.MainActivity"/>
+        </activity>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize" android:exported="true" android:label="AetherSX2" android:name="xyz.aethersx2.android.MainActivity" android:theme="@style/AppTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
