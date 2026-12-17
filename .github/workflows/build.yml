@@ -1,11 +1,18 @@
+
 name: Build AetherSX2 Beta APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'NewZip.zip'
       - 'original.apk'
+      - 'AndroidManifest.xml'
+      - 'assets/**'
+      - 'lib/**'
+      - 'res/**'
+      - 'smali/**'
+      - 'smali_classes*/**'
+      - 'unknown/**'
       - '.github/workflows/build-beta.yml'
 
 permissions:
@@ -14,61 +21,106 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate inputs
+      - name: Check source files
         run: |
-          test -f original.apk || { echo "Missing original.apk"; exit 1; }
-          test -f NewZip.zip || { echo "Missing NewZip.zip"; exit 1; }
+          test -f original.apk || { echo "ERROR: original.apk tidak ditemukan"; exit 1; }
+          test -f AndroidManifest.xml || { echo "ERROR: AndroidManifest.xml tidak ditemukan"; exit 1; }
+          test -d smali || { echo "ERROR: folder smali tidak ditemukan"; exit 1; }
+          test -d res || { echo "ERROR: folder res tidak ditemukan"; exit 1; }
+          test -d lib || { echo "ERROR: folder lib tidak ditemukan"; exit 1; }
 
-      - name: Install tools
+      - name: Install Java and Apktool
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool unzip zip openjdk-17-jdk
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sudo apt-get install -y openjdk-17-jdk apktool zip unzip python3
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
           sdkmanager "platform-tools" "build-tools;35.0.0"
 
       - name: Decode original APK
         run: |
           apktool d -f original.apk -o work
 
-      - name: Overlay decompiled files
+      - name: Overlay project files
         run: |
-          mkdir -p overlay
-          unzip -q NewZip.zip -d overlay
-          for item in AndroidManifest.xml assets lib res smali smali_classes2 smali_classes3 unknown; do
-            if [ -e "overlay/$item" ]; then
+          for item in AndroidManifest.xml assets lib res smali smali_classes* unknown; do
+            if [ -e "$item" ]; then
               rm -rf "work/$item"
-              cp -a "overlay/$item" "work/$item"
+              cp -a "$item" work/
             fi
           done
 
-      - name: Set Beta application ID and label
+      - name: Set Beta application ID
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("work/AndroidManifest.xml")
           s = p.read_text(encoding="utf-8")
-          s = s.replace('package="xyz.aethersx2.custom"', 'package="xyz.aethersx2.custom.beta"', 1)
+
+          old = 'package="xyz.aethersx2.custom"'
+          new = 'package="xyz.aethersx2.custom.beta"'
+
+          if old not in s:
+              raise SystemExit("ERROR: Package asli tidak cocok. Build dihentikan.")
+
+          s = s.replace(old, new, 1)
           s = s.replace('android:label="AetherSX2"', 'android:label="AetherSX2 Beta"')
+
           p.write_text(s, encoding="utf-8")
-          if 'package="xyz.aethersx2.custom.beta"' not in s:
-              raise SystemExit("Expected original package not found in manifest; refusing to build.")
+          print("Package Beta berhasil disiapkan.")
           PY
 
       - name: Build APK
         run: |
           apktool b work -o AetherSX2-Beta-unsigned.apk
 
-      - name: Sign APK
+      - name: Align and sign APK
         run: |
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          keytool -genkeypair -v             -keystore beta-release.jks             -storepass android -keypass android             -alias beta -keyalg RSA -keysize 2048 -validity 10000             -dname "CN=AetherSX2 Beta, OU=Beta, O=Local Build, L=Unknown, S=Unknown, C=ID"
-          "$BUILD_TOOLS/zipalign" -f -p 4 AetherSX2-Beta-unsigned.apk AetherSX2-Beta-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign             --ks beta-release.jks             --ks-key-alias beta             --ks-pass pass:android             --key-pass pass:android             --out AetherSX2-Beta.apk             AetherSX2-Beta-aligned.apk
+
+          keytool -genkeypair -v \
+            -keystore beta-release.jks \
+            -storepass android \
+            -keypass android \
+            -alias beta \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=AetherSX2 Beta, OU=Beta, O=Local Build, L=Unknown, S=Unknown, C=ID"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            AetherSX2-Beta-unsigned.apk \
+            AetherSX2-Beta-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks beta-release.jks \
+            --ks-key-alias beta \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out AetherSX2-Beta.apk \
+            AetherSX2-Beta-aligned.apk
+
           "$BUILD_TOOLS/apksigner" verify --verbose AetherSX2-Beta.apk
+
+      - name: Check native libraries
+        run: |
+          unzip -Z1 AetherSX2-Beta.apk | grep '^lib/arm64-v8a/.*\.so$' || {
+            echo "ERROR: Library ARM64 tidak ditemukan."
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
