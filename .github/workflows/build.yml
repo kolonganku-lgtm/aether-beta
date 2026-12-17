@@ -13,7 +13,7 @@ on:
       - 'smali/**'
       - 'smali_classes*/**'
       - 'unknown/**'
-      - '.github/workflows/build-beta.yml'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -36,10 +36,27 @@ jobs:
           test -d lib
           echo "Semua file sumber ditemukan."
 
-      - name: Install Java and Apktool
+      - name: Install Java and tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y openjdk-17-jdk apktool zip unzip python3
+          sudo apt-get install -y openjdk-17-jdk zip unzip python3 curl
+
+      - name: Install official Apktool 3.0.3
+        run: |
+          set -e
+
+          APKTOOL_JAR="$RUNNER_TEMP/apktool_3.0.3.jar"
+
+          curl -fL \
+            "https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_3.0.3.jar" \
+            -o "$APKTOOL_JAR"
+
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  $APKTOOL_JAR" \
+            | sha256sum -c -
+
+          echo "APKTOOL_JAR=$APKTOOL_JAR" >> "$GITHUB_ENV"
+
+          java -jar "$APKTOOL_JAR" --version
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -54,7 +71,7 @@ jobs:
 
       - name: Decode original APK
         run: |
-          apktool d -f original.apk -o work
+          java -jar "$APKTOOL_JAR" d -f original.apk -o work
 
       - name: Overlay project files
         run: |
@@ -81,7 +98,6 @@ jobs:
 
           s = p.read_text(encoding="utf-8")
 
-          # Ubah deklarasi ID ke format Android yang benar.
           s = re.sub(
               r'<id\s+name=',
               '<item type="id" name=',
@@ -93,7 +109,7 @@ jobs:
           p.write_text(s, encoding="utf-8")
 
           if re.search(r'<id\s+name=', s):
-              raise SystemExit("ERROR: Masih ditemukan tag id yang salah.")
+              raise SystemExit("ERROR: Tag ID lama masih ditemukan.")
 
           print("Format ids.xml berhasil diperbaiki.")
           PY
@@ -124,7 +140,7 @@ jobs:
 
       - name: Build APK
         run: |
-          apktool b work -o AetherSX2-Beta-unsigned.apk
+          java -jar "$APKTOOL_JAR" b work -o AetherSX2-Beta-unsigned.apk
 
       - name: Align APK
         run: |
