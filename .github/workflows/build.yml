@@ -24,15 +24,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Check source files
         run: |
-          test -f original.apk || { echo "ERROR: original.apk tidak ditemukan"; exit 1; }
-          test -f AndroidManifest.xml || { echo "ERROR: AndroidManifest.xml tidak ditemukan"; exit 1; }
-          test -d smali || { echo "ERROR: folder smali tidak ditemukan"; exit 1; }
-          test -d res || { echo "ERROR: folder res tidak ditemukan"; exit 1; }
-          test -d lib || { echo "ERROR: folder lib tidak ditemukan"; exit 1; }
+          set -e
+          test -f original.apk
+          test -f AndroidManifest.xml
+          test -d smali
+          test -d res
+          test -d lib
+          echo "Semua file sumber ditemukan."
 
       - name: Install Java and Apktool
         run: |
@@ -40,7 +42,11 @@ jobs:
           sudo apt-get install -y openjdk-17-jdk apktool zip unzip python3
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: ''
 
       - name: Install Android build tools
         run: |
@@ -52,10 +58,13 @@ jobs:
 
       - name: Overlay project files
         run: |
+          set -e
+
           for item in AndroidManifest.xml assets lib res smali smali_classes* unknown; do
             if [ -e "$item" ]; then
               rm -rf "work/$item"
               cp -a "$item" work/
+              echo "Copied: $item"
             fi
           done
 
@@ -71,10 +80,13 @@ jobs:
           new = 'package="xyz.aethersx2.custom.beta"'
 
           if old not in s:
-              raise SystemExit("ERROR: Package asli tidak cocok. Build dihentikan.")
+              raise SystemExit("ERROR: Package asli tidak cocok.")
 
           s = s.replace(old, new, 1)
-          s = s.replace('android:label="AetherSX2"', 'android:label="AetherSX2 Beta"')
+          s = s.replace(
+              'android:label="AetherSX2"',
+              'android:label="AetherSX2 Beta"'
+          )
 
           p.write_text(s, encoding="utf-8")
           print("Package Beta berhasil disiapkan.")
@@ -84,7 +96,15 @@ jobs:
         run: |
           apktool b work -o AetherSX2-Beta-unsigned.apk
 
-      - name: Align and sign APK
+      - name: Align APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            AetherSX2-Beta-unsigned.apk \
+            AetherSX2-Beta-aligned.apk
+
+      - name: Sign APK
         run: |
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 
@@ -97,10 +117,6 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=AetherSX2 Beta, OU=Beta, O=Local Build, L=Unknown, S=Unknown, C=ID"
-
-          "$BUILD_TOOLS/zipalign" -f -p 4 \
-            AetherSX2-Beta-unsigned.apk \
-            AetherSX2-Beta-aligned.apk
 
           "$BUILD_TOOLS/apksigner" sign \
             --ks beta-release.jks \
@@ -115,15 +131,19 @@ jobs:
 
           "$BUILD_TOOLS/apksigner" verify --verbose AetherSX2-Beta.apk
 
-      - name: Check native libraries
+      - name: Check ARM64 native libraries
         run: |
-          unzip -Z1 AetherSX2-Beta.apk | grep '^lib/arm64-v8a/.*\.so$' || {
-            echo "ERROR: Library ARM64 tidak ditemukan."
-            exit 1
-          }
+          set -e
+
+          echo "Memeriksa library ARM64..."
+
+          unzip -Z1 AetherSX2-Beta.apk \
+            | grep '^lib/arm64-v8a/.*\.so$'
+
+          echo "Pemeriksaan library ARM64 selesai."
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: AetherSX2-Beta-APK
           path: AetherSX2-Beta.apk
