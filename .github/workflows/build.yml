@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Check source files
         run: |
@@ -67,6 +67,36 @@ jobs:
               echo "Copied: $item"
             fi
           done
+
+      - name: Fix ID resource XML
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("work/res/values/ids.xml")
+
+          if not p.exists():
+              raise SystemExit("ERROR: ids.xml tidak ditemukan.")
+
+          s = p.read_text(encoding="utf-8")
+
+          # Ubah deklarasi ID ke format Android yang benar.
+          s = re.sub(
+              r'<id\s+name=',
+              '<item type="id" name=',
+              s
+          )
+
+          s = re.sub(r'</id\s*>', '</item>', s)
+
+          p.write_text(s, encoding="utf-8")
+
+          if re.search(r'<id\s+name=', s):
+              raise SystemExit("ERROR: Masih ditemukan tag id yang salah.")
+
+          print("Format ids.xml berhasil diperbaiki.")
+          PY
 
       - name: Set Beta application ID
         run: |
@@ -143,7 +173,7 @@ jobs:
           echo "Pemeriksaan library ARM64 selesai."
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: AetherSX2-Beta-APK
           path: AetherSX2-Beta.apk
