@@ -1,12 +1,11 @@
 name: Build AetherSX2 Beta APK
 
 # Jalankan manual: Actions -> Build AetherSX2 Beta APK -> Run workflow.
-# Dua pilihan tes ada di tombol Run workflow (lihat README.md).
 on:
   workflow_dispatch:
     inputs:
       use_patches:
-        description: "Pakai perubahan smali dari folder patch (false = classes.dex asli, untuk tes)"
+        description: "Pakai perubahan smali Anda (false = classes.dex asli, untuk tes)"
         type: boolean
         default: true
       rename_package:
@@ -15,7 +14,7 @@ on:
         default: true
   push:
     paths:
-      - 'patch/**'
+      - 'smali/**'
       - 'original.apk'
       - 'aether_build.py'
       - '.github/workflows/build.yml'
@@ -41,9 +40,9 @@ jobs:
           test -f original.apk
           test -f aether_build.py
           test -f beta-debug.jks
+          test -d smali
           echo "Mode: USE_PATCHES=$USE_PATCHES RENAME_PACKAGE=$RENAME_PACKAGE"
           ls -l original.apk
-          ls patch || true
 
       - name: Install Java and tools
         run: |
@@ -88,8 +87,25 @@ jobs:
           java -jar "$APKTOOL_JAR" d -r -f original.apk -o work \
             || java -jar "$APKTOOL_JAR" d --no-res -f original.apk -o work
 
-          echo "Menerapkan patch smali:"
-          python3 aether_build.py patches patch work/smali
+          echo "Memakai file smali Anda dari folder smali/ di repo:"
+          for f in \
+            'e3/p' \
+            'xyz/aethersx2/android/ControllerBindingPreference' \
+            'xyz/aethersx2/android/EmulationSurfaceView' \
+            'xyz/aethersx2/android/EmulationSurfaceView$a' \
+            'xyz/aethersx2/android/NativeLibrary$InputDeviceInfo'
+          do
+            if [ ! -f "smali/$f.smali" ]; then
+              echo "ERROR: smali/$f.smali tidak ada di repo"
+              exit 1
+            fi
+            if [ ! -f "work/smali/$f.smali" ]; then
+              echo "ERROR: class $f tidak ada di APK asli (nama/folder salah?)"
+              exit 1
+            fi
+            tr -d '\r' < "smali/$f.smali" > "work/smali/$f.smali"
+            echo "  dipakai: $f.smali"
+          done
 
           java -jar "$APKTOOL_JAR" b work -api 34 -o dexbuild.apk \
             || java -jar "$APKTOOL_JAR" b work -o dexbuild.apk
