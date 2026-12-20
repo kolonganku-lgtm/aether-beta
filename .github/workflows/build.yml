@@ -1,0 +1,164 @@
+name: Build AetherSX2 Beta APK
+
+# Jalankan manual: Actions -> Build AetherSX2 Beta APK -> Run workflow.
+# Dua pilihan tes ada di tombol Run workflow (lihat README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      use_patches:
+        description: "Pakai perubahan smali dari folder patch (false = classes.dex asli, untuk tes)"
+        type: boolean
+        default: true
+      rename_package:
+        description: "Ganti package ke xyz.aethersx2.custom.beta (false = package asli)"
+        type: boolean
+        default: true
+  push:
+    paths:
+      - 'patch/**'
+      - 'original.apk'
+      - 'aether_build.py'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: read
+
+env:
+  USE_PATCHES: ${{ github.event.inputs.use_patches || 'true' }}
+  RENAME_PACKAGE: ${{ github.event.inputs.rename_package || 'true' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check source files
+        run: |
+          set -e
+          test -f original.apk
+          test -f aether_build.py
+          test -f beta-debug.jks
+          echo "Mode: USE_PATCHES=$USE_PATCHES RENAME_PACKAGE=$RENAME_PACKAGE"
+          ls -l original.apk
+          ls patch || true
+
+      - name: Install Java and tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk zip unzip python3 curl
+
+      - name: Install official Apktool 3.0.3
+        if: env.USE_PATCHES == 'true'
+        run: |
+          set -e
+
+          APKTOOL_JAR="$RUNNER_TEMP/apktool_3.0.3.jar"
+
+          curl -fL \
+            "https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_3.0.3.jar" \
+            -o "$APKTOOL_JAR"
+
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  $APKTOOL_JAR" \
+            | sha256sum -c -
+
+          echo "APKTOOL_JAR=$APKTOOL_JAR" >> "$GITHUB_ENV"
+
+          java -jar "$APKTOOL_JAR" --version
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: ''
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platform-tools" "build-tools;35.0.0"
+
+      - name: Build classes.dex from patched smali
+        if: env.USE_PATCHES == 'true'
+        run: |
+          set -e
+
+          # -r: resource TIDAK didecode/dibangun ulang, jadi tidak ada risiko resource rusak
+          java -jar "$APKTOOL_JAR" d -r -f original.apk -o work \
+            || java -jar "$APKTOOL_JAR" d --no-res -f original.apk -o work
+
+          echo "Menerapkan patch smali:"
+          python3 aether_build.py patches patch work/smali
+
+          java -jar "$APKTOOL_JAR" b work -api 34 -o dexbuild.apk \
+            || java -jar "$APKTOOL_JAR" b work -o dexbuild.apk
+
+          mkdir -p newdex
+          unzip -o -q dexbuild.apk 'classes*.dex' -d newdex
+          ls -l newdex
+
+      - name: Prepare AndroidManifest (package Beta)
+        if: env.RENAME_PACKAGE == 'true'
+        run: |
+          set -e
+          unzip -p original.apk AndroidManifest.xml > AndroidManifest.orig.xml
+          python3 aether_build.py manifest AndroidManifest.orig.xml AndroidManifest.beta.xml \
+            xyz.aethersx2.custom xyz.aethersx2.custom.beta AetherSX2 "AetherSX2 Beta"
+          python3 aether_build.py dump AndroidManifest.beta.xml | head -4
+
+      - name: Assemble APK from original.apk
+        run: |
+          set -e
+          ARGS=()
+          if [ "$USE_PATCHES" = "true" ]; then ARGS+=(--dex newdex); fi
+          if [ "$RENAME_PACKAGE" = "true" ]; then ARGS+=(--manifest AndroidManifest.beta.xml); fi
+          python3 aether_build.py assemble original.apk AetherSX2-Beta-unsigned.apk "${ARGS[@]}"
+
+      - name: Align APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            AetherSX2-Beta-unsigned.apk \
+            AetherSX2-Beta-aligned.apk
+
+      - name: Sign APK
+        run: |
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks beta-debug.jks \
+            --ks-key-alias beta \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out AetherSX2-Beta.apk \
+            AetherSX2-Beta-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" verify --verbose AetherSX2-Beta.apk
+
+      - name: Verify APK against original.apk
+        shell: bash
+        run: |
+          set -eo pipefail
+          {
+            echo "### Hasil verifikasi APK"
+            echo "Mode: use_patches=$USE_PATCHES, rename_package=$RENAME_PACKAGE"
+            echo '```'
+            python3 aether_build.py verify original.apk AetherSX2-Beta.apk
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Show native library compression
+        run: |
+          unzip -v AetherSX2-Beta.apk | grep '\.so'
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AetherSX2-Beta-APK
+          path: AetherSX2-Beta.apk
+          if-no-files-found: error
