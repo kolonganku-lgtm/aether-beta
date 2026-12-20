@@ -1,0 +1,4 @@
+*.apk binary
+*.jks binary
+*.so binary
+*.smali text eol=lf
