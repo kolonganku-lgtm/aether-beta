@@ -1,0 +1,142 @@
+.class public Lxyz/aethersx2/android/EmulationSurfaceView$a;
+.super Ljava/lang/Object;
+.source "SourceFile"
+
+
+# annotations
+.annotation system Ldalvik/annotation/EnclosingClass;
+    value = Lxyz/aethersx2/android/EmulationSurfaceView;
+.end annotation
+
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x1
+    name = "a"
+.end annotation
+
+
+# instance fields
+.field public final a:I
+
+.field public final b:[I
+
+.field public final c:[F
+
+.field public final d:I
+
+
+# direct methods
+.method public constructor <init>(Lxyz/aethersx2/android/EmulationSurfaceView;Landroid/view/InputDevice;I)V
+    .locals 1
+
+    .line 1
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    .line 2
+    invoke-virtual {p2}, Landroid/view/InputDevice;->getId()I
+
+    move-result p1
+
+    iput p1, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->a:I
+
+    .line 3
+    invoke-virtual {p2}, Landroid/view/InputDevice;->getDescriptor()Ljava/lang/String;
+
+    .line 4
+    iput p3, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->d:I
+
+    .line 5
+    invoke-virtual {p2}, Landroid/view/InputDevice;->getMotionRanges()Ljava/util/List;
+
+    move-result-object p1
+
+    if-eqz p1, :cond_0
+
+    .line 6
+    invoke-interface {p1}, Ljava/util/List;->isEmpty()Z
+
+    move-result p3
+
+    if-nez p3, :cond_0
+
+    .line 7
+    invoke-interface {p1}, Ljava/util/List;->size()I
+
+    move-result p2
+
+    new-array p2, p2, [I
+
+    iput-object p2, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->b:[I
+
+    .line 8
+    invoke-interface {p1}, Ljava/util/List;->size()I
+
+    move-result p2
+
+    new-array p2, p2, [F
+
+    iput-object p2, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->c:[F
+
+    const/4 p2, 0x0
+
+    .line 9
+    :goto_0
+    invoke-interface {p1}, Ljava/util/List;->size()I
+
+    move-result p3
+
+    if-ge p2, p3, :cond_2
+
+    .line 10
+    iget-object p3, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->b:[I
+
+    invoke-interface {p1, p2}, Ljava/util/List;->get(I)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/view/InputDevice$MotionRange;
+
+    invoke-virtual {v0}, Landroid/view/InputDevice$MotionRange;->getAxis()I
+
+    move-result v0
+
+    aput v0, p3, p2
+
+    add-int/lit8 p2, p2, 0x1
+
+    goto :goto_0
+
+    .line 11
+    :cond_0
+    invoke-virtual {p2}, Landroid/view/InputDevice;->isVirtual()Z
+
+    move-result p1
+
+    if-eqz p1, :cond_1
+
+    .line 12
+    sget-object p1, Lxyz/aethersx2/android/EmulationSurfaceView;->h:[I
+
+    iput-object p1, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->b:[I
+
+    .line 13
+    array-length p1, p1
+
+    new-array p1, p1, [F
+
+    iput-object p1, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->c:[F
+
+    goto :goto_1
+
+    :cond_1
+    const/4 p1, 0x0
+
+    .line 14
+    iput-object p1, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->b:[I
+
+    .line 15
+    iput-object p1, p0, Lxyz/aethersx2/android/EmulationSurfaceView$a;->c:[F
+
+    :cond_2
+    :goto_1
+    return-void
+.end method
