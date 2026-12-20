@@ -1,4 +1,3 @@
-
 name: Build AetherSX2 Beta APK
 
 on:
@@ -133,6 +132,10 @@ jobs:
               'android:label="AetherSX2"',
               'android:label="AetherSX2 Beta"'
           )
+          s = s.replace(
+              'android:extractNativeLibs="false"',
+              'android:extractNativeLibs="true"'
+          )
 
           p.write_text(s, encoding="utf-8")
           print("Package Beta berhasil disiapkan.")
@@ -187,6 +190,10 @@ jobs:
             | grep '^lib/arm64-v8a/.*\.so$'
 
           echo "Pemeriksaan library ARM64 selesai."
+
+      - name: Show native library compression
+        run: |
+          unzip -v AetherSX2-Beta.apk | grep '\.so'
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
